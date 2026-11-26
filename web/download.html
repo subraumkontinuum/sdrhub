@@ -1,0 +1,88 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR Live — Download</title>
+<style>
+:root{--bg:#0b0e14;--panel:#131826;--line:#232b3d;--tx:#dfe6f2;--dim:#8a96ad;--acc:#35c4a7;--acc2:#5b9dff}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:16px/1.6 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:860px;margin:0 auto;padding:24px 20px 80px}
+header{display:flex;align-items:center;gap:14px;padding:30px 0;border-bottom:1px solid var(--line)}
+h1{font-size:28px;margin:0}h1 b{color:var(--acc)}
+header a{margin-left:auto;color:var(--dim);text-decoration:none}
+h2{margin:36px 0 10px;font-size:20px;color:var(--acc2)}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:18px 20px;margin:16px 0}
+a.dl{display:inline-block;background:var(--acc);color:#04121c;font-weight:700;
+padding:12px 22px;border-radius:8px;text-decoration:none;margin:6px 0}
+pre{background:#1a2233;border:1px solid var(--line);border-radius:8px;padding:12px;overflow:auto;font-size:13.5px}
+code{background:#1a2233;padding:2px 6px;border-radius:4px;font-size:13.5px}
+.meta{color:var(--dim);font-size:13.5px}
+ul{margin:8px 0}
+li{margin:4px 0}
+</style>
+</head>
+<body>
+<div class="wrap">
+<header><h1>SDR <b>Live</b> · Download</h1><a href="/">← Project</a></header>
+
+<div class="box">
+  <h2 style="margin-top:0">Self-hosting package</h2>
+  <p>Everything that runs this site: the <b>collector</b> (sweep, rtl_433 chain,
+  ADS-B, satellite passes, TETRA/GSM/DAB/POCSAG energy scanner) + <b>sdrhub</b>
+  (dashboard server, Python stdlib + SQLite) + systemd examples + a complete
+  installation guide. Tested on Debian 12 / Kali / Ubuntu 24.04, x86_64.</p>
+  <a class="dl" id="dlbtn" href="/dl/">Download</a>
+  <div class="meta" id="meta">loading file info…</div>
+</div>
+
+<h2>Step by step</h2>
+<div class="box">
+<pre>sudo apt install hackrf rtl-433 soapysdr-module-hackrf readsb python3
+tar xzf sdrhub-live-*.tar.gz
+# README.md in the package contains all commands (dash.env, token, systemd units)</pre>
+<p>The included <code>README.md</code> explains dependencies, the USB hardware check
+(<code>hackrf_info</code>), token setup and the two systemd user units.
+After startup, <code>http://your-host:8098/live</code> serves the same dashboard
+you see here.</p>
+</div>
+
+<h2>What's in the package</h2>
+<ul>
+<li><code>collector/</code> — collect.sh (cycle orchestrator), sweep_post.py (18 bands),
+forward.py (rtl_433 aggregation), adsb_post.py, sdrpass_post.py + capture_pass.py,
+aprs_dec.py (AFSK1200/AX.25), plus the energy scanners tetra/gsm/dab/pocsag</li>
+<li><code>server/</code> — sdrhub: ingest API (<code>POST /api/&lt;key&gt;</code> with token) + dashboard + history</li>
+<li><code>systemd/</code> — unit examples for collector and server</li>
+<li><code>README.md</code> — installation guide incl. legal notes</li>
+</ul>
+
+<h2>Important: legal notes before operation</h2>
+<div class="box">
+<p>Reception yes, transmission no — and decoding TETRA/POCSAG/GSM content is
+already a criminal offence in Germany as mere <i>taking notice</i> (§ 27 TDDDG).
+That is why the included scanners only output band energy and burst counters —
+please keep it exactly that way. Details in the README.</p>
+</div>
+
+<script>
+(async()=>{
+  try{
+    const fs=await (await fetch('/api/files')).json();
+    if(fs.files&&fs.files.length){
+      const f=fs.files[0];
+      document.getElementById('dlbtn').href='/dl/'+f.name;
+      document.getElementById('dlbtn').textContent='↓ '+f.name+' ('+(f.size/1024).toFixed(0)+' KB)';
+      let extra='';
+      document.querySelectorAll('a.dl').forEach(()=>{});
+      document.getElementById('meta').innerHTML=
+        'SHA-256: <code>'+f.sha256+'</code> · verified with <code>sha256sum -c</code>'+
+        (fs.files.length>1?' · older packages: '+fs.files.slice(1).map(x=>'<a href=/dl/'+x.name+'>'+x.name+'</a>').join(', '):'');
+    }else document.getElementById('meta').textContent='no package found';
+  }catch(e){document.getElementById('meta').textContent='Error: '+e;}
+})();
+</script>
+</div>
+</body>
+</html>

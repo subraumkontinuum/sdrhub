@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR Live — HackRF One Collector · Project</title>
+<style>
+:root{--bg:#0b0e14;--panel:#131826;--line:#232b3d;--tx:#dfe6f2;--dim:#8a96ad;
+--acc:#35c4a7;--acc2:#5b9dff;--warn:#e8b04b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);
+font:16px/1.6 system-ui,Segoe UI,Roboto,sans-serif}
+.wrap{max-width:980px;margin:0 auto;padding:24px 20px 80px}
+header{padding:48px 0 28px;border-bottom:1px solid var(--line)}
+h1{font-size:34px;margin:0 0 6px;letter-spacing:.5px}
+h1 b{color:var(--acc)}
+.sub{color:var(--dim);font-size:17px}
+.btns{margin:22px 0 0;display:flex;gap:12px;flex-wrap:wrap}
+a.btn{display:inline-block;padding:11px 20px;border-radius:8px;text-decoration:none;
+font-weight:600;background:var(--acc);color:#04121c}
+a.btn.ghost{background:transparent;border:1px solid var(--acc);color:var(--acc)}
+h2{margin:42px 0 12px;font-size:22px;color:var(--acc2)}
+p{margin:10px 0}
+.grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:14px;margin:18px 0}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:16px 18px}
+.card h3{margin:0 0 6px;font-size:16px;color:var(--acc)}
+.card p{margin:0;color:var(--dim);font-size:14.5px}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:14.5px}
+th,td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left}
+th{color:var(--dim);font-weight:600}
+code{background:#1a2233;padding:2px 6px;border-radius:4px;font-size:14px}
+pre{background:#1a2233;border:1px solid var(--line);border-radius:8px;
+padding:14px;overflow:auto;font-size:14px}
+.flow{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin:16px 0}
+.flow .n{background:var(--panel);border:1px solid var(--line);border-radius:8px;
+padding:8px 14px;font-size:14px}
+.flow .a{color:var(--acc);font-weight:700}
+.legal{background:#1a1410;border:1px solid #4a3a1e;border-radius:10px;padding:16px 18px;margin:28px 0}
+.legal h3{margin:0 0 8px;color:var(--warn);font-size:16px}
+footer{margin-top:60px;color:var(--dim);font-size:13.5px;border-top:1px solid var(--line);padding-top:16px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+<header>
+  <h1>SDR <b>Live</b></h1>
+  <div class="sub">A HackRF-One receiver watching the radio spectrum around the clock:
+  ISM sensors on 433/868&nbsp;MHz, ADS-B air traffic, FM, DAB+,
+  cellular and band occupancy from 1&nbsp;MHz to 6&nbsp;GHz — live and public.</div>
+  <div class="btns">
+    <a class="btn" href="/live">Go to the live dashboard →</a>
+    <a class="btn ghost" href="/download">Download &amp; self-install</a>
+  </div>
+</header>
+
+<h2>What is this?</h2>
+<p>A <b>HackRF One</b> (a broadband software-defined radio receiver, 1&nbsp;MHz–6&nbsp;GHz)
+hangs off a small Linux VM and autonomously runs a measurement cycle:
+a spectrum sweep across 18 defined bands, 30-second IQ captures on the ISM bands
+that a decoder tool (rtl_433) searches for sensors, ADS-B reception via
+readsb/SoapySDR, and prediction + capture of NOAA/METEOR weather-satellite passes
+at 137&nbsp;MHz (APT). All results end up in a web dashboard —
+this site. <b>Reception</b> only, never transmitting.</p>
+
+<div class="flow">
+  <span class="n">HackRF One</span><span class="a">→</span>
+  <span class="n">hackrf_transfer / hackrf_sweep</span><span class="a">→</span>
+  <span class="n">rtl_433 · readsb · SatDump</span><span class="a">→</span>
+  <span class="n">Collector scripts</span><span class="a">→</span>
+  <span class="n">sdrhub (this site)</span>
+</div>
+
+<h2>What does the dashboard show?</h2>
+<div class="grid">
+  <div class="card"><h3>Spectrum sweep</h3><p>18 bands from FM through aviation, DAB+, TETRA and GSM/LTE up to Wi-Fi at 5.8&nbsp;GHz: peak level, noise floor and band occupancy per cycle.</p></div>
+  <div class="card"><h3>433/868 ISM sensors</h3><p>Devices found: tire-pressure sensors (TPMS), weather stations, blinds, valves, remote controls — decoded with rtl_433.</p></div>
+  <div class="card"><h3>ADS-B air traffic</h3><p>Position broadcasts from 1090-MHz transponders: aircraft identification, altitude, route, distance.</p></div>
+  <div class="card"><h3>Weather satellites</h3><p>Upcoming NOAA/METEOR passes (AOS/LOS, elevation angles) and, when conditions are favourable, received APT image data.</p></div>
+  <div class="card"><h3>FM local radio</h3><p>Peaks in the FM band as a station list (frequency + field strength, incl. 19-kHz pilot check).</p></div>
+  <div class="card"><h3>Band statistics</h3><p>TETRA, GSM/LTE, DAB+ and pager activity shown purely as band energy and burst counters — no content.</p></div>
+</div>
+
+<h2>The hardware</h2>
+<table>
+<tr><th>Component</th><th>Detail</th></tr>
+<tr><td>Receiver</td><td>HackRF One Raspberry Pi board (half-duplex, 8&nbsp;bit, 20&nbsp;Ms/s), Portapack H2</td></tr>
+<tr><td>Antenna</td><td>Magnetic-base rubber antenna; a dipole at 137&nbsp;MHz for satellite/APT</td></tr>
+<tr><td>Computer</td><td>A small Linux VM (Debian/Kali), collectors as systemd services</td></tr>
+<tr><td>Software</td><td>Open-source standard tools only: hackrf-tools, rtl_433, SoapySDR, readsb, SatDump, Python (stdlib)</td></tr>
+</table>
+
+<h2>Legal notes (Germany)</h2>
+<div class="legal">
+  <h3>⚖ Receive only — and that is legal</h3>
+  <p>Listening to broadcast and open services is permitted (FM, DAB+, ADS-B, AIS,
+  free ISM sensors). <b>Transmitting</b> with the HackRF is effectively forbidden
+  without an amateur radio licence (no CE-compliant device). <i>Decoding or taking
+  notice of</i> encrypted or non-public telecommunications (TETRA, POCSAG pager
+  messages, GSM user channels) is already a criminal offence
+  (§&nbsp;27 TDDDG, up to 2&nbsp;years' imprisonment). That is why this project shows
+  nothing but <b>band energy and burst counters</b> from those — never content,
+  names or addresses. This boundary is also documented in the decoder helpers' code.</p>
+</div>
+
+<h2>Getting started</h2>
+<pre>wget $(hostname)/download → unpack package → install deps →
+fill in dash.env → start the systemd unit → your own dashboard on :8098</pre>
+<p>Details, system requirements and all commands in the <a href="/download">download section</a>.</p>
+
+<footer>This instance runs on <code>sdrhub</code> (Python stdlib, SQLite) · all tools open source ·
+Imprint/privacy: no personal data is collected;
+radio data are public radio signals.</footer>
+</div>
+</body>
+</html>

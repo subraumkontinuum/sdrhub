@@ -1,0 +1,467 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SDR Live — Dashboard</title>
+<style>
+:root{--bg:#0b0e14;--panel:#131826;--line:#232b3d;--tx:#dfe6f2;--dim:#8a96ad;
+--acc:#35c4a7;--acc2:#5b9dff;--warn:#e8b04b;--bad:#e05555}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--tx);font:15px/1.5 system-ui,Segoe UI,Roboto,sans-serif}
+header{display:flex;align-items:center;gap:14px;padding:14px 20px;border-bottom:1px solid var(--line);
+position:sticky;top:0;background:rgba(11,14,20,.92);backdrop-filter:blur(6px);z-index:5}
+header h1{font-size:19px;margin:0}
+header h1 b{color:var(--acc)}
+header a{color:var(--dim);text-decoration:none;font-size:14px;margin-left:auto}
+header a:hover{color:var(--tx)}
+#clock{color:var(--dim);font-size:13px}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--bad);display:inline-block}
+.dot.on{background:var(--acc)}
+main{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;padding:16px 20px;max-width:1500px;margin:0 auto}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:14px 16px;min-height:80px}
+.card h2{margin:0 0 10px;font-size:15px;display:flex;align-items:center;gap:8px}
+.card h2 .t{color:var(--acc)}
+.card h2 .s{margin-left:auto;font-size:12px;color:var(--dim);font-weight:400}
+table{width:100%;border-collapse:collapse;font-size:13.5px}
+th,td{padding:5px 7px;border-bottom:1px solid var(--line);text-align:left}
+@media(min-width:820px){th,td{white-space:nowrap}}
+th{color:var(--dim);font-weight:600}
+td.num{text-align:right;font-variant-numeric:tabular-nums}
+table{width:100%}
+td,th{word-break:break-word;overflow-wrap:anywhere}
+main>div{min-width:0}
+.bar{height:8px;border-radius:4px;background:linear-gradient(90deg,#1d4f45,#35c4a7)}
+.muted{color:var(--dim)}
+.big{font-size:22px;font-weight:700;color:var(--acc)}
+.kv{display:flex;gap:20px;flex-wrap:wrap}
+.kv div span{display:block;font-size:12px;color:var(--dim)}
+.off{color:var(--bad);font-size:13px}
+.wide{grid-column:1/-1}
+.flow{display:flex;flex-wrap:wrap;gap:6px;align-items:stretch}
+.fstep{border:1px solid #2b3a46;border-radius:8px;padding:7px 9px;font-size:12px;min-width:110px;flex:1 1 110px}
+.fstep.wide2{flex:2.4 1 240px}
+.fstep b{font-size:13px}
+.fstep .m{color:var(--dim);font-size:11px;margin-top:3px}
+.farr{align-self:center;color:var(--acc);font-size:18px}
+.frowline{display:flex;justify-content:space-between;font-size:11.5px;color:var(--dim);margin-top:2px}
+.thumbs{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
+.thumbs img{width:88px;height:88px;object-fit:cover;border-radius:6px;cursor:pointer;border:1px solid #2b3a46}
+.chip{display:inline-block;margin:3px 4px 0 0;padding:2px 7px;border:1px solid var(--line);border-radius:6px;font-size:11px}
+@media(max-width:760px){main{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<header>
+  <span class="dot" id="dot"></span>
+  <h1>SDR <b>Live</b> · HackRF One</h1>
+  <span id="clock"></span>
+  <a href="/">← Project</a>&nbsp;·&nbsp;<a href="/download">Download</a>
+</header>
+<main>
+  <div class="card wide" id="c-flow"><h2><span class="t">Signal Chain</span></h2><div class="muted">loading…</div></div>
+  <div class="card" id="c-hw"><h2><span class="t">Hardware / Collector</span></h2><div class="muted">loading…</div></div>
+  <div class="card" id="c-adsb"><h2><span class="t">ADS-B Air Traffic</span><span class="s"></span></h2></div>
+  <div class="card" id="c-ism"><h2><span class="t">433/868 ISM Sensors</span><span class="s"></span></h2></div>
+  <div class="card wide" id="c-bands"><h2><span class="t">Spectrum Sweep · 18 Bands</span><span class="s"></span></h2></div>
+  <div class="card wide" id="c-wf"><h2><span class="t">Waterfall · Sweep History</span><span class="s"></span></h2></div>
+  <div class="card" id="c-fm"><h2><span class="t">FM Broadcast</span><span class="s"></span></h2></div>
+  <div class="card" id="c-pass"><h2><span class="t">Satellite Passes</span><span class="s"></span></h2></div>
+  <div class="card" id="c-img"><h2><span class="t">Satellite Image (NOAA/METEOR APT)</span><span class="s"></span></h2></div>
+  <div class="card wide" id="c-arch"><h2><span class="t">Radio Archive · Persistently Received Devices</span><span class="s"></span></h2></div>
+  <div class="card" id="c-cells"><h2><span class="t">Cellular Cells</span><span class="s"></span></h2></div>
+  <div class="card" id="c-dab"><h2><span class="t">DAB+ Multiplexes</span><span class="s"></span></h2></div>
+  <div class="card" id="c-aprs"><h2><span class="t">APRS Packet Radio</span><span class="s"></span></h2></div>
+  <div class="card" id="c-pocsag"><h2><span class="t">PoCSAG Paging</span><span class="s"></span></h2></div>
+  <div class="card" id="c-ais"><h2><span class="t">AIS Ship Radio</span><span class="s"></span></h2></div>
+  <div class="card" id="c-atc"><h2><span class="t">ATC Airband (AM Voice)</span><span class="s"></span></h2></div>
+  <div class="card" id="c-next"><h2><span class="t">Next Passes · TLE Feed</span><span class="s"></span></h2></div>
+</main>
+<div id="ovl" style="display:none" onclick="if(event.target===this){if(document.getElementById('lmod').style.display==='block')liveStop();else closeAll()}">
+  <div id="lmod" class="modal" style="display:none">
+    <h3>Live Waterfall <span class="s" id="livestat"></span> <button class=x onclick="liveStop()">✕</button></h3>
+    <canvas id="livecv" width="512" height="320" style="image-rendering:pixelated"></canvas>
+    <div class="muted" id="liveaxis" style="display:flex;justify-content:space-between;font-size:11px;margin-top:3px"></div>
+    <div style="margin-top:8px"><select id="liveband2"></select> <button onclick="liveSwitch()">Switch band</button>
+    <span class="muted" style="font-size:11px">The collector loop parks the HackRF on the selected band for up to 5&nbsp;min — short delay until the picture starts.</span></div>
+  </div>
+  <div id="amod" class="modal wide" style="display:none">
+    <h3>Radio Archive <span class="s" id="archn"></span> <button class=x onclick="closeAll()">✕</button></h3>
+    <input id="archq" placeholder="Search: model, type, channel, value…" oninput="archFilter()" style="width:100%;margin-bottom:6px">
+    <div id="archtbl" style="max-height:60vh;overflow:auto"></div>
+    <div style="margin-top:8px"><button onclick="archCsv()">⬇ Export CSV</button></div>
+  </div>
+  <div id="mmod" class="modal wide" style="display:none">
+    <h3 id="mtitle">Map <button class=x onclick="closeAll()">✕</button></h3>
+    <div id="map" style="height:60vh"></div>
+  </div>
+  <div id="hmod" class="modal wide" style="display:none">
+    <h3>History <span class="s" id="hsub"></span> <button class=x onclick="closeAll()">✕</button></h3>
+    <div><button class=hbtn data-h="24">24h</button><button class=hbtn data-h="168">7 days</button><button class=hbtn data-h="720">30 days</button></div>
+    <canvas id="hcv" width="900" height="260" style="width:100%;margin-top:6px"></canvas>
+  </div>
+</div>
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+.spk{display:inline-block;width:110px;height:26px;vertical-align:middle;cursor:pointer;border:0}
+.modal{background:var(--bg2,#141d24);border:1px solid var(--line);border-radius:10px;padding:14px;margin:4vh auto;width:min(94vw,560px);position:relative}
+.modal.wide{width:min(96vw,1000px)}
+#ovl{position:fixed;inset:0;background:rgba(4,8,12,.75);z-index:50;overflow:auto}
+.modal h3{margin:0 0 8px;font-size:15px;display:flex;gap:10px;align-items:center}
+button{background:#243440;color:#cfe0ea;border:1px solid var(--line);border-radius:6px;padding:4px 10px;cursor:pointer;font-size:12px}
+button.x{margin-left:auto}
+input{background:#0d151b;color:#cfe0ea;border:1px solid var(--line);border-radius:6px;padding:5px 8px}
+select{background:#243440;color:#cfe0ea;border:1px solid var(--line);border-radius:6px;padding:4px 6px}
+.hbtn.on{background:#33566b}
+</style>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const ageTxt=s=>s==null?'':(s<60?s+'s':s<3600?Math.round(s/60)+'min':(s<86400?(s/3600).toFixed(1)+'h':(s/86400).toFixed(1)+'d'));
+
+function tbl(rows,cols){
+  if(!rows||!rows.length)return '<span class="muted">no data in the current cycle</span>';
+  let h='<table><tr>'+cols.map(c=>'<th>'+esc(c[0])+'</th>').join('')+'</tr>';
+  for(const r of rows.slice(0,20))h+='<tr>'+cols.map(c=>'<td'+(c[2]?' class=num':'')+'>'+esc(r[c[1]])+'</td>').join('')+'</tr>';
+  if(rows.length>20)h+='<tr><td class=muted colspan='+cols.length+'>… '+(rows.length-20)+' more</td></tr>';
+  return h+'</table>';
+}
+
+function card(id,title,sub,html,cls){
+  const el=$(id);
+  el.className='card'+(cls?' '+cls:'');
+  el.innerHTML='<h2><span class="t">'+title+'</span>'+(sub?'<span class="s">'+esc(sub)+'</span>':'')+'</h2>'+html;
+}
+
+async function refresh(){
+  try{
+    const d=await (await fetch('/api/data')).json();
+    const S=d.system||{}, now=Date.now();
+    $('clock').textContent=new Date().toLocaleTimeString('de-DE');
+    const spec=S.sdrspec||{}, hw=spec.hw||{};
+    const collectorUp=hw.collector==='running';
+    $('dot').className='dot'+(collectorUp?' on':'');
+
+    // Hardware
+    card('c-hw','Hardware / Collector',ageTxt(spec.age),
+      '<div class="kv">'+
+      '<div><span>Collector</span>'+(collectorUp?'<span class=big>running</span> '+esc(hw.collector_up||''):'<span class=off>'+(hw.collector||'unknown')+'</span>')+'</div>'+
+      '<div><span>Firmware</span>'+esc(hw.firmware_version||'—')+'</div>'+
+      '<div><span>Serial</span>'+(hw.serial_number?esc(hw.serial_number.slice(-8)):'—')+'</div>'+
+      '<div><span>Mode</span>'+esc(d.mode||'')+'</div></div>');
+
+    // ADS-B
+    const adsb=S.adsb||{};
+    card('c-adsb','ADS-B Air Traffic',ageTxt(adsb.age),
+      tbl(adsb.ac,[['Flight','flight'],['ICAO','icao'],['Alt ft','alt',1],[('Dist km'),'dist',1],['Course','track',1]])+
+      (adsb.ac&&adsb.ac.length?'<canvas id="radc" width="220" height="220" style="display:block;margin:8px auto 0"></canvas>':''));
+    if(adsb.ac&&adsb.ac.length)requestAnimationFrame(()=>drawRadar(adsb.ac));
+
+    // ISM
+    const ism=S.sdr||{};
+    card('c-ism','433/868 ISM-Sensoren','total '+esc(ism.total??'—')+' Events · '+(ism.rate??'—')+'/cycle',
+      tbl(ism.devices,[['Type','model'],['Value','value'],['Channel','channel'],['Count','count',1],['Last','last']]),'wide');
+
+    // Bands
+    const bands=spec.bands||[];
+    let bh='';
+    if(bands.length){
+      bh='<table><tr><th>Band</th><th>Range</th><th class=num>Peak</th><th class=num>Noise</th><th style=width:34%>Occupancy</th></tr>';
+      for(const b of bands){
+        const occ=parseFloat(b.occ)||0, w=Math.min(100,occ);
+        bh+='<tr><td>'+esc(b.name)+'</td><td class=muted>'+esc(b.range)+'</td>'+
+            '<td class=num>'+esc(b.peak_dbm)+' dBm</td><td class=num>'+esc(b.noise_dbm)+'</td>'+
+            '<td><div class=bar style="width:'+w+'%"></div> '+esc(b.occ)+'%</td></tr>';
+      }
+      bh+='</table>';
+    }else bh='<span class="muted">no sweep yet in this hour</span>';
+    const tt=S.tetrast||{};
+    card('c-bands','Spectrum Sweep · 18 Bands',ageTxt(spec.age)+
+      (tt.up?' · TETRA BOS: '+((tt.stations&&tt.stations.length)?tt.stations.length+' base stations':(tt.carriers||0)+' carriers')+' active (energy only)':''),bh,'wide');
+
+    // FM
+    const fm=spec.fm||[];
+    card('c-fm','FM Broadcast',fm.length+' Peaks',
+      tbl(fm,[['MHz','mhz',1],['dBm','dbm',1]]));
+
+    // Passes
+    const pass=S.sdrpass||{};
+    const ft=ts=>{const d=new Date(ts*1000);if(isNaN(d))return ts;
+      const hm=d.toTimeString().slice(0,5);
+      return d.toDateString()===new Date().toDateString()?hm:d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'})+' '+hm;};
+    const passes=(pass.passes||[]).map(p=>({...p,aos:ft(p.aos),los:ft(p.los)}));
+    card('c-pass','Satellite Passes (upcoming)',ageTxt(pass.age),
+      tbl(passes,[['Satellite','name'],['AOS','aos'],['LOS','los'],['Elev °','elev',1],['Frequency','freq']]));
+
+    // Cellular cells
+    const cs=S.cells||{};
+    let chHtml='';
+    if(!cs.up)chHtml='<span class="off">Carrier scan not running yet — the card fills in automatically.</span>';
+    else{
+      const cr=cs.carriers||[], bd=cs.bands||[];
+      if(cr.length)chHtml='<div class="muted" style="font-size:12px;margin-bottom:6px">'+cr.length+' carriers (GSM downlink · carrier energy only)</div>'+
+        cr.map(d=>'<span class="chip">'+esc(d.mhz)+' MHz <b style="color:#e0795f">'+esc(d.dbm)+'</b> dBm</span>').join('');
+      else if(bd.length)chHtml='<div class="muted" style="font-size:12px;margin-bottom:6px">Band coverage (downlink · energy only · BCCH/TCH not distinguishable without decode)</div>'+
+        bd.map(d=>'<span class="chip">'+esc(d.band)+' <b style="color:#e0795f">'+esc(d.q)+'</b> dB</span>').join('');
+      else chHtml='<span class="muted">No visible downlink carriers received.</span>';
+    }
+    card('c-cells','Cellular Cells',cs.up?'carrier energy only · '+ageTxt(cs.age):'', chHtml);
+
+    // DAB+
+    const db=S.dab||{};
+    const mx=db.muxes||[];
+    let dh='';
+    if(!db.up)dh='<span class="off">DAB scan not running yet — the card fills in automatically.</span>';
+    else if(!mx.length)dh='<span class="muted">No active DAB multiplex found in the sweep (Band III occupied?).</span>';
+    else dh=mx.map(d=>'<div style="padding:5px 0;border-bottom:1px solid var(--line)"><b>'+esc(d.mhz||d.f)+'</b> MHz <span class="muted" style="font-size:11px">'+esc(d.dbm||d.q)+' dBm · '+esc(d.label||'')+'</span>'+(d.svc?'<div class="muted" style="font-size:11px;margin-top:2px">'+esc(d.svc)+'</div>':'')+'</div>').join('');
+    card('c-dab','DAB+ Multiplexes',db.up?'Band III · '+ageTxt(db.age):'', dh);
+
+    // APRS
+    const ap=S.aprs||{};
+    const pk=ap.pkts||[];
+    let ah='';
+    if(!ap.up)ah='<span class="off">APRS listener not running yet — the card fills in automatically.</span>';
+    else if(!pk.length)ah='<span class="muted">No APRS packets in the last 15 min on the window-antenna HackRF — a real VHF antenna makes the difference here.</span>';
+    else ah='<table>'+pk.slice(0,12).map(d=>'<tr><td><b>'+esc(d.fr||'?')+'</b></td><td class="muted">'+esc(((d.sym||'')+' '+(d.txt||'')).slice(0,60))+'</td><td class="num" style="font-size:11px">'+(d.lat?esc((+d.lat).toFixed(2)+' '+(+d.lon).toFixed(2)):'—')+'</td></tr>').join('')+'</table>'+
+      (pk.some(d=>d.lat&&d.lon)?'<div style="margin-top:6px"><button onclick="showMap(\'aprs\')">🗺️ Position map</button></div>':'');
+    card('c-aprs','APRS Packet Radio',ap.up?'144.800 MHz EU-Digi · '+ageTxt(ap.age):'', ah);
+
+    // PoCSAG
+    const pg=S.pocsag||{};
+    const chn=pg.chans||[];
+    let ph='';
+    if(!pg.up)ph='<span class="off">Pager band scan not running yet — the card fills in automatically.</span>';
+    else{
+      ph='<div class="muted" style="font-size:12px;margin-bottom:6px">'+esc(String(pg.bursts||0))+' transmissions in the last 20-s scan — band energy only; decoding pager messages is prohibited by law (TDDDG) and deliberately not done here.</div>';
+      ph+=chn.length?'<table>'+chn.map(d=>'<tr><td><b>'+esc(d.f)+'</b></td><td class="muted">'+esc(d.lbl||'')+' · floor '+esc(d.q)+' dB</td><td class="num">'+esc(d.b)+' Bursts · '+esc(d.occ)+'%</td></tr>').join('')+'</table>':
+        '<span class="muted">No pager channels with activity received — depends heavily on antenna and proximity to the transmitter mast.</span>';
+    }
+    card('c-pocsag','PoCSAG Paging',pg.up?'152 MHz band · activity counter only · '+ageTxt(pg.age):'', ph);
+
+    // AIS
+    const ai=S.ais||{};
+    const ships=ai.ships||[];
+    let aih='';
+    if(!ai.up)aih='<span class="off">AIS collector (Kali) prepared — needs a VHF maritime antenna (162 MHz); the card fills in automatically once ships are received.</span>';
+    else if(!ships.length)aih='<span class="muted">No ships in the current cycle — depends on traffic and antenna position.</span>';
+    else{aih=tbl(ships.map(s=>({n:s.name||('MMSI '+s.mmsi),t:s.type||'',s:s.sog!=null?s.sog+' kn':'',h:s.cog!=null?s.cog+'°':'',p:s.lat!=null?(+s.lat).toFixed(3)+' '+(+s.lon).toFixed(3):'—'})),
+      [['Ship','n'],['Type','t'],['Speed','s'],['Course','h'],['Position','p']])+
+      '<div style="margin-top:6px"><button onclick="showMap(\'ais\')">🗺️ Position map</button></div>';}
+    card('c-ais','AIS Ship Radio',ai.up?'161.975/162.025 MHz · '+ageTxt(ai.age):'ready', aih);
+
+    // ATC
+    const at=S.atc||{};
+    const fr=at.log||at.frags||at.segs||[];
+    let ath='';
+    if(!at.up)ath='<span class="off">ATC listener (Kali) prepared — airband antenna 118–137 MHz pending; the card fills in automatically.</span>';
+    else if(!fr.length)ath='<span class="muted">No radio traffic right now — VOX-triggered detection, frequency + short phrase only, no audio.</span>';
+    else ath='<table>'+fr.slice(0,8).map(d=>'<tr><td><b>'+esc(d.f||d.mhz||'')+'</b></td><td class="muted">'+esc(String(d.t||d.txt||d.text||'').slice(0,80))+'</td><td class="num muted" style="font-size:11px">'+esc(ft2(d.ts))+'</td></tr>').join('')+'</table>';
+    card('c-atc','ATC Airband (AM Voice)',at.up?'118–137 MHz · Voice only · '+ageTxt(at.age):'ready', ath);
+
+    // Next passes from TLE feed
+    const nx=S.passes||{};
+    const np=(nx.passes||[]).filter(p=>p.aos>Date.now()/1000).slice(0,12);
+    card('c-next','Next Passes · TLE Feed',nx.up?(np.length+' scheduled · '+ageTxt(nx.age)):'',
+      np.length?tbl(np.map(p=>({name:p.name,aos:ft(p.aos),los:ft(p.los),elev:p.elev,freq:p.freq})),
+        [['Satellite','name'],['AOS','aos'],['LOS','los'],['Elev °','elev',1],['MHz','freq']]):
+      '<span class="off">TLE feed not running yet — activates with the next collector deploy (SatNOGS).</span>');
+
+    LASTS=S;attachSparks();
+    renderFlow(S);
+  }catch(e){
+    $('dot').className='dot';
+    $('clock').textContent='Error: '+e;
+  }
+}
+refresh();setInterval(refresh,30000);
+
+// ---- Signal chain (flow diagram) ----
+function renderFlow(S){
+  const f=k=>S[k]||{}, hw=(S.sdrspec||{}).hw||{};
+  const run=String(hw.collector||'')==='running', hwOk=Object.keys(hw).length>0;
+  const st=[['sdr','rtl_433 433/868'],['sdrspec','Sweep 0.1–6 GHz'],['adsb','ADS-B readsb'],
+            ['tetrast','TETRA monitor'],['cells','Cell scan GSM'],['dab','DAB Band III'],
+            ['pocsag','POCSAG Paging'],['aprs','APRS 144.8'],['ais','AIS 162 (Kali)'],
+            ['atc','ATC AM Airband (Kali)']];
+  const fresh=st.filter(x=>f(x[0]).up&&f(x[0]).age!=null&&f(x[0]).age<900).length;
+  const n=(ic,t,m,ok)=>'<div class="fstep" style="border-color:'+(ok===false?'#e0795f':'#2b3a46')+'"><b>'+ic+' '+t+'</b>'+
+    (m?'<div class="m">'+m+'</div>':'')+'</div>';
+  const dec=st.map(x=>{const o=f(x[0]);
+    let s=o.up===false?'—':(o.age==null?'waiting':ageTxt(o.age));
+    if(x[0]==='sdr'&&o.devices)s=o.devices.length+' devices';
+    if(x[0]==='sdrspec'&&o.bands)s=o.bands.length+' bands';
+    if(x[0]==='adsb'&&o.ac)s=o.ac.length+' flights';
+    return '<div class="frowline"><span>'+x[1]+'</span><span>'+s+'</span></div>';}).join('')+
+    '<div class="frowline"><span>SAT APT+LRPT satdump</span><span>137 MHz</span></div>'+
+    '<div class="frowline"><span>TLE nextpass (Celestrak)</span><span>'+(f('sdrpass').up?((f('sdrpass').passes||[]).length+' scheduled'):'—')+'</span></div>';
+  card('c-flow','Signal Chain','fresh: '+fresh+'/'+st.length,
+    '<div class="flow">'+n('📡','HackRF One',hwOk?'S/N …'+esc(String(hw.serial_number||'?').slice(-6)):'device not detected',hwOk)+
+    '<div class="farr">➜</div>'+n('🔌','USB → VM','PVE → Kali-VM<br>Collector: '+(run?'running':'STOPPED'),run)+
+    '<div class="farr">➜</div>'+n('🛰️','Decode stages',dec,false).replace('class="fstep"','class="fstep wide2"')+
+    '<div class="farr">➜</div>'+n('📮','POST → API','Token-protected')+
+    '<div class="farr">➜</div>'+n('🖥️','sdrhub','public dashboard')+'</div>','wide');
+}
+
+// ---- Waterfall ----
+let WFLUT=null;
+function wfLUT(){if(WFLUT)return WFLUT;WFLUT=new Uint8ClampedArray(768);
+  const st=[[0,[6,10,26]],[60,[22,52,110]],[120,[30,130,180]],[165,[70,190,120]],[200,[230,205,90]],[232,[225,95,55]],[255,[255,245,235]]];
+  for(let v=0;v<256;v++){let a=st[0],b=st[st.length-1];
+    for(let i=0;i<st.length-1;i++)if(v>=st[i][0]&&v<=st[i+1][0]){a=st[i];b=st[i+1];break;}
+    const t=(v-a[0])/Math.max(1,b[0]-a[0]);
+    WFLUT[v*3]=a[1][0]+(b[1][0]-a[1][0])*t;WFLUT[v*3+1]=a[1][1]+(b[1][1]-a[1][1])*t;WFLUT[v*3+2]=a[1][2]+(b[1][2]-a[1][2])*t;}
+  return WFLUT;}
+async function loadWf(){
+  try{
+    const j=await (await fetch('/api/sdrwf')).json();
+    const bands=Object.entries(j.bands||{}).filter(x=>x[1]&&x[1].rows&&x[1].rows.length);
+    if(!bands.length){card('c-wf','Waterfall','', '<span class="muted">no sweep history yet</span>','wide');return;}
+    card('c-wf','Waterfall · Sweep History','oldest → newest on top',
+      bands.map((b,i)=>'<div style="margin:8px 0"><div style="display:flex;justify-content:space-between;font-size:12px"><span>'+esc(b[0])+' <span class=muted>'+esc(b[1].lo)+'–'+esc(b[1].hi)+' MHz</span></span><span class=muted>'+b[1].rows.length+' Sweeps</span></div>'+
+      '<canvas id="wfc'+i+'" style="width:100%;height:54px;image-rendering:pixelated;border-radius:4px;display:block;margin-top:2px"></canvas></div>').join('')+
+      '<div style="margin-top:8px;display:flex;gap:8px;align-items:center;flex-wrap:wrap"><select id="liveband"></select>'+
+      '<button onclick="liveGo()">▶ Live Waterfall</button>'+
+      '<span class="muted" style="font-size:11px">The HackRF retunes to the selected band for up to 5&nbsp;min — APT satellite passes have priority, live pauses briefly while they run.</span></div>','wide');
+    fillBandSelects();
+    requestAnimationFrame(()=>bands.forEach(([nm,r],i)=>{
+      const cv=$('wfc'+i);if(!cv)return;
+      const n=r.n,rows=r.rows,hh=rows.length;
+      cv.width=n;cv.height=Math.max(hh,4);
+      const ctx=cv.getContext('2d');if(!ctx)return;
+      const img=ctx.createImageData(n,cv.height),L=wfLUT();
+      rows.forEach((row,y)=>{const s=atob(row[1]);
+        for(let x=0;x<n&&x<s.length;x++){const v=s.charCodeAt(x),o=(y*n+x)*4;
+          img.data[o]=L[v*3];img.data[o+1]=L[v*3+1];img.data[o+2]=L[v*3+2];img.data[o+3]=255;}});
+      ctx.putImageData(img,0,0);
+      if(hh<8)cv.style.height=(hh*8)+'px';}));
+  }catch(e){}
+}
+loadWf();setInterval(loadWf,60000);
+
+// ---- Satellite image ----
+let SDIMGS=null;
+async function loadImg(){
+  try{
+    if(!SDIMGS)SDIMGS=await (await fetch('/api/sdrimgs')).json();
+    const im=(SDIMGS.imgs||[]);
+    const el=$('c-img');
+    card('c-img','Satellite Image (NOAA/METEOR APT)', im.length?im.length+' images in archive':'',
+      im.length?'<img id="bigimg" src="/sdrimg/f/'+encodeURIComponent(im[im.length-1].name||im[im.length-1])+'" style="max-width:100%;border-radius:8px" alt="Satellite image">'+
+        '<div class="thumbs">'+im.slice(-8).reverse().map(x=>{const nm=x.name||x;return '<img src="/sdrimg/f/'+encodeURIComponent(nm)+'" onclick="document.getElementById(\'bigimg\').src=this.src" alt="thumb">';}).join('')+'</div>':
+        '<span class="muted">No image yet — the sampler receives automatically on the next flyover (137 MHz APT).</span>');
+  }catch(e){}
+}
+loadImg();setInterval(loadImg,300000);
+
+// ---- Radio archive ----
+async function loadArch(){
+  try{
+    const j=await (await fetch('/api/sdrarch')).json();
+    const devs=j.devs||[];ARCH=devs;
+    card('c-arch','Radio Archive · Persistently Received Devices',devs.length+' devices',
+      tbl(devs.slice(0,14).map(d=>({model:d.model,n:d.n,last:new Date((d.last||0)*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})})),
+        [['Device','model'],['Events','n',1],['Last','last']])+
+      '<div style="margin-top:6px;display:flex;gap:8px"><input id="archq2" placeholder="Search the archive… (Enter)" style="flex:1" onkeydown="if(event.key===\'Enter\'){ARCHQ=this.value;archOpen()}">'+
+      '<button onclick="ARCHQ=\'\';archOpen()">All · Detail · CSV</button></div>');
+  }catch(e){}
+}
+loadArch();setInterval(loadArch,120000);
+
+// ---- Histories: sparklines + history modal ----
+var HIST={},ARCH=[],ARCHQ='',LASTS={};
+const SPKLBL={ev:'Events 433/868',peak:'Sweep peak dBm',adsb:'ADS-B flights',tetra:'TETRA carriers',cells:'Radio cells',dab:'DAB mux',aprs:'APRS/min',pocsag:'Pager bursts',ais:'AIS ships'};
+const SPKMAP={'c-ism':'ev','c-adsb':'adsb','c-bands':'tetra peak','c-cells':'cells','c-dab':'dab','c-aprs':'aprs','c-pocsag':'pocsag','c-ais':'ais'};
+function ft2(ts){if(!ts)return'';const d=new Date(ts*1000);return isNaN(d)?'':d.toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});}
+function spk(m){return '<canvas class=spk data-m="'+m+'" title="click for history"></canvas>';}
+function drawSparks(){document.querySelectorAll('canvas.spk').forEach(cv=>{const pts=HIST[cv.dataset.m]||[];cv.width=110;cv.height=26;const x=cv.getContext('2d');x.clearRect(0,0,110,26);if(pts.length<2){x.fillStyle='#39505e';x.fillRect(0,12,110,2);return;}
+  const vs=pts.map(p=>p[1]),lo=Math.min(...vs),hi=Math.max(...vs),rg=hi-lo||1;
+  x.strokeStyle='#4aa3c7';x.lineWidth=1.2;x.beginPath();
+  pts.forEach((p,i)=>{const px=i/(pts.length-1)*108+1,py=24-((p[1]-lo)/rg)*22;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+  const last=vs[vs.length-1],px=109,py=24-((last-lo)/rg)*22;x.fillStyle='#e8b45a';x.beginPath();x.arc(px-1,py,2,0,7);x.fill();});}
+function attachSparks(){for(const[id,ms]of Object.entries(SPKMAP)){const el=$(id);if(!el)continue;el.querySelectorAll('.spkrow').forEach(e=>e.remove());const r=document.createElement('div');r.className='spkrow';r.style.cssText='margin-top:8px;display:flex;gap:10px;flex-wrap:wrap;align-items:center';
+  r.innerHTML=ms.split(' ').map(m=>'<span style="display:inline-flex;align-items:center;gap:4px">'+spk(m)+'<span class=muted style="font-size:10px">'+(SPKLBL[m]||m)+'</span></span>').join('');el.appendChild(r);}drawSparks();}
+async function loadHist(){try{HIST=await(await fetch('/api/hist?h=168')).json();drawSparks();}catch(e){}}
+loadHist();setInterval(loadHist,300000);
+let HMOD={m:'',h:168};
+function histOpen(m){HMOD={m,h:168};$('ovl').style.display='block';$('hmod').style.display='block';$('hsub').textContent=(SPKLBL[m]||m)+' · 7 days';document.querySelectorAll('.hbtn').forEach(b=>b.classList.toggle('on',+b.dataset.h===168));histDraw();}
+async function histDraw(){const cv=$('hcv'),x=cv.getContext('2d');x.clearRect(0,0,900,260);
+  try{const d=await(await fetch('/api/hist?h='+HMOD.h)).json();const pts=d[HMOD.m]||[];
+  if(pts.length<2){x.fillStyle='#7b8a95';x.fillText('too few data points — history fills in over time',10,20);return;}
+  const vs=pts.map(p=>p[1]),lo=Math.min(...vs),hi=Math.max(...vs),rg=hi-lo||1;
+  x.strokeStyle='rgba(74,163,199,.15)';for(let g=1;g<4;g++){x.beginPath();x.moveTo(10,240-g*55);x.lineTo(890,240-g*55);x.stroke();}
+  x.strokeStyle='#4aa3c7';x.lineWidth=1.5;x.beginPath();
+  pts.forEach((p,i)=>{const px=i/(pts.length-1)*880+10,py=240-((p[1]-lo)/rg)*220;i?x.lineTo(px,py):x.moveTo(px,py)});x.stroke();
+  x.fillStyle='#7b8a95';x.font='11px sans-serif';x.fillText(String(Math.round(hi*10)/10),8,14);x.fillText(String(Math.round(lo*10)/10),8,252);
+  x.fillText(new Date(pts[0][0]*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit'}),12,258);
+  x.textAlign='right';x.fillText(new Date(pts[pts.length-1][0]*1000).toLocaleString('de-DE',{day:'2-digit',month:'2-digit',hour:'2-digit'}),888,258);x.textAlign='left';
+  }catch(e){}}
+document.addEventListener('click',e=>{const t=e.target;if(t.tagName==='CANVAS'&&t.classList.contains('spk'))histOpen(t.dataset.m);});
+document.querySelectorAll('.hbtn').forEach(b=>b.onclick=()=>{HMOD.h=+b.dataset.h;$('hsub').textContent=(SPKLBL[HMOD.m]||HMOD.m)+' · '+b.textContent;document.querySelectorAll('.hbtn').forEach(z=>z.classList.toggle('on',z===b));histDraw();});
+function closeAll(){['lmod','amod','mmod','hmod'].forEach(i=>$(i).style.display='none');$('ovl').style.display='none';if(MAP){MAP.remove();MAP=null;}}
+
+// ---- ADS-B Polar-Radar ----
+function drawRadar(ac){const cv=$('radc');if(!cv)return;const x=cv.getContext('2d');x.clearRect(0,0,220,220);const cx=110,cy=110,R=98;x.strokeStyle='#2b3a46';
+  [33,66,98].forEach(r=>{x.beginPath();x.arc(cx,cy,r,0,7);x.stroke()});
+  x.beginPath();x.moveTo(cx-R,cy);x.lineTo(cx+R,cy);x.moveTo(cx,cy-R);x.lineTo(cx,cy+R);x.stroke();
+  for(const a of ac){const d=Math.min(Math.abs(parseFloat(a.dist)||0),100),t=(parseFloat(a.track)||0)*Math.PI/180;
+    const px=cx+d/100*R*Math.sin(t),py=cy-d/100*R*Math.cos(t);
+    x.fillStyle='#e8b45a';x.beginPath();x.arc(px,py,3,0,7);x.fill();
+    if(a.flight){x.fillStyle='#9fb3bf';x.font='9px sans-serif';x.fillText(String(a.flight).slice(0,7),px+5,py+3);}}
+  x.fillStyle='#57707d';x.font='10px sans-serif';x.fillText('Here',cx+4,cy+12);x.fillText('100 km',cx+R-36,cy-5);}
+
+// ---- Live waterfall ----
+const LIVEBANDS=[[96,'FM broadcast 88–108 MHz'],[128,'ATC Airband 118–137 MHz'],[137.1,'SAT APT 137 MHz'],[144.8,'APRS 144.8 MHz'],[162,'AIS 162 MHz'],[220,'DAB Band III'],[433.92,'ISM 433 MHz'],[868,'ISM 868 MHz'],[945,'Cellular 900+'],[1090,'ADS-B 1090']];
+function fillBandSelects(){const o=LIVEBANDS.map(b=>'<option value="'+b[0]+'">'+b[1]+'</option>').join('');
+  ['liveband','liveband2'].forEach(i=>{const el=$(i);if(!el)return;const cur=el.value;el.innerHTML=o;if(cur&&[...el.options].some(x=>x.value===cur))el.value=cur;});}
+let ES=null,LIVEMHZ=0,LIVEHB=null;
+async function liveGo(){const el=$('liveband');if(!el)return;const mhz=parseFloat(el.value);
+  if(!await liveReq(mhz))return;LIVEMHZ=mhz;fillBandSelects();$('liveband2').value=mhz;
+  $('ovl').style.display='block';$('lmod').style.display='block';$('livestat').textContent='waiting for frames…';
+  const cv=$('livecv'),x=cv.getContext('2d');x.fillStyle='#0a1116';x.fillRect(0,0,512,320);openES();
+  clearInterval(LIVEHB);LIVEHB=setInterval(()=>liveReq(LIVEMHZ),60000);}
+async function liveReq(mhz){try{const r=await fetch('/api/livereq',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({mhz})});const j=await r.json();
+  if(j.error){const st=$('livestat');if(st)st.textContent=j.error;return false;}return true;}catch(e){return false;}}
+function openES(){if(ES)ES.close();ES=new EventSource('/api/live/stream');ES.onmessage=ev=>{try{liveDraw(JSON.parse(ev.data))}catch(e){}};ES.onerror=()=>{const st=$('livestat');if(st&&!/occupied|missing|disabled/i.test(st.textContent))st.textContent='connecting…';};}
+function liveDraw(fr){const cv=$('livecv');if(!cv)return;const x=cv.getContext('2d'),L=wfLUT();
+  const bins=fr.bins||[],n=bins.length;if(!n)return;
+  x.drawImage(cv,0,-1);
+  const row=x.createImageData(512,1);
+  for(let px=0;px<512;px++){const v=bins[Math.floor(px*n/512)]||-120;const g=Math.max(0,Math.min(255,Math.round((v+110)*2.6)));
+    row.data[px*4]=L[g*3];row.data[px*4+1]=L[g*3+1];row.data[px*4+2]=L[g*3+2];row.data[px*4+3]=255;}
+  x.putImageData(row,0,319);
+  const mhz=fr.mhz||0,sr=fr.sr||0;$('livestat').textContent=mhz+' MHz · '+(sr/1e6).toFixed(1)+' MHz wide';
+  const hw=sr/2e6/2;$('liveaxis').innerHTML='<span>'+(mhz-hw).toFixed(3)+' MHz</span><span>'+mhz+'</span><span>'+(mhz+hw).toFixed(3)+' MHz</span>';}
+function liveStop(){if(ES){ES.close();ES=null}clearInterval(LIVEHB);LIVEHB=null;fetch('/api/livestop',{method:'POST',body:'{}'}).catch(()=>{});closeAll();}
+async function liveSwitch(){const el=$('liveband2');if(!el)return;const mhz=parseFloat(el.value);if(!mhz||mhz===LIVEMHZ)return;
+  if(!await liveReq(mhz))return;LIVEMHZ=mhz;const cv=$('livecv');if(cv){const x=cv.getContext('2d');x.fillStyle='#0a1116';x.fillRect(0,0,512,320);}
+  $('livestat').textContent='switching…';clearInterval(LIVEHB);LIVEHB=setInterval(()=>liveReq(LIVEMHZ),60000);}
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('ovl').style.display==='block'){if($('lmod').style.display==='block')liveStop();else closeAll();}});
+
+// ---- Leaflet maps (APRS / AIS) ----
+let MAP=null;
+function showMap(kind){$('ovl').style.display='block';$('mmod').style.display='block';
+  $('mtitle').innerHTML=(kind==='ais'?'AIS positions (last cycle)':'APRS stations (last cycle)')+' <button class=x onclick="closeAll()">✕</button>';
+  const box=$('map');
+  if(typeof L==='undefined'){box.innerHTML='<div class="muted" style="padding:14px">Leaflet not loaded (offline?) — data stays in the table.</div>';return;}
+  if(MAP)MAP.remove();MAP=L.map('map');L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{maxZoom:17,attribution:'&copy; OpenStreetMap'}).addTo(MAP);
+  MAP.setView([52.03,8.53],9);
+  const pts=[];
+  if(kind==='ais'){((LASTS.ais||{}).ships||[]).forEach(s=>{if(s.lat!=null&&s.lon!=null){const m=L.circleMarker([s.lat,s.lon],{radius:7,color:'#4aa3c7',fillOpacity:.6});m.bindPopup('<b>'+esc(s.name||('MMSI '+s.mmsi))+'</b>'+(s.type?'<br>'+esc(s.type):'')+(s.sog!=null?'<br>'+s.sog+' kn · course '+s.cog+'°':''));m.addTo(MAP);pts.push([s.lat,s.lon]);}});}
+  else{((LASTS.aprs||{}).pkts||[]).forEach(p=>{if(p.lat&&p.lon){const m=L.circleMarker([p.lat,p.lon],{radius:6,color:'#7fd28f',fillOpacity:.6});m.bindPopup('<b>'+esc(p.fr||p.call||'?')+'</b><br>'+esc(((p.sym||'')+' '+(p.txt||'')).slice(0,90)));m.addTo(MAP);pts.push([p.lat,p.lon]);}});}
+  if(pts.length>1)MAP.fitBounds(pts,{maxZoom:11,padding:[30,30]});
+  setTimeout(()=>{MAP&&MAP.invalidateSize();},80);}
+
+// ---- Archive modal: search + CSV ----
+function archOpen(){$('ovl').style.display='block';$('amod').style.display='block';$('archq').value=ARCHQ||'';archFilter();}
+function archRows(){const q=($('archq').value||'').toLowerCase();return ARCH.filter(d=>!q||JSON.stringify(d).toLowerCase().includes(q));}
+function archFilter(){const rows=archRows();$('archn').textContent=rows.length+' of '+ARCH.length+' devices';
+  $('archtbl').innerHTML='<table><tr><th>Model</th><th>Type</th><th>Channel</th><th>Value</th><th class=num>Events</th><th>First</th><th>Last</th><th class=muted>Key</th></tr>'+
+    rows.map(d=>'<tr><td><b>'+esc(d.model||'')+'</b></td><td class=muted>'+esc(d.model_type!=null?d.model_type:'')+'</td><td>'+esc(d.channel!=null?d.channel:'')+'</td><td>'+esc(d.value!=null?String(d.value)+(d.unit||''):'')+'</td><td class=num>'+esc(d.n||0)+'</td><td>'+esc(ft2(d.first))+'</td><td>'+esc(ft2(d.last))+'</td><td class=muted style="font-size:10px">'+esc((d.key||'').slice(0,26))+'</td></tr>').join('')+'</table>';}
+function archCsv(){const rows=archRows(),cols=['key','model','model_type','channel','value','unit','n','first','last'];
+  const csv=[cols.join(';')].concat(rows.map(d=>cols.map(c=>{let v=d[c];if(c==='first'||c==='last')v=ft2(d[c]);return v==null?'':String(v).replace(/;/g,',')})).join('\n'));
+  const b=new Blob(['\ufeff'+csv],{type:'text/csv'});const a=document.createElement('a');a.href=URL.createObjectURL(b);a.download='sdr-archiv.csv';a.click();}
+fillBandSelects();
+</script>
+</body>
+</html>

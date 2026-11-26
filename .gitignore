@@ -1,0 +1,14 @@
+# secrets & runtime state — never upload
+.env
+sdrhub.db
+state.json
+alerts.log
+
+# build artifacts (regenerate with build_package.py)
+dl/
+package/
+*.tar.gz
+*.tar.gz.sha256
+
+__pycache__/
+*.pyc
